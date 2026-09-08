@@ -1,0 +1,24 @@
+#!/bin/bash
+# quest — single entry point for the sim-first Meta Quest 3 creator loop.
+# ponytail: thin passthrough over metavr + local checks; add subcommands only on repeat use.
+set -u
+E=/Applications/Unity/Hub/Editor/6000.6.0f1
+cmd="${1:-status}"; shift || true
+case "$cmd" in
+  status)
+    echo "== unity =="; [ -d "$E/PlaybackEngines/AndroidPlayer" ] && echo "OK Unity 6000.6.0f1 + Android" || echo "MISSING Android module"
+    echo "== sim =="; [ -d /Applications/MetaXRSimulator.app ] && echo "OK XR Simulator" || echo "MISSING xrsim (metavr tools install xrsim)"
+    echo "== mcp =="; grep -q "metavr:" ~/.hermes/config.yaml 2>/dev/null && echo "OK metavr MCP wired" || echo "MISSING MCP config"
+    echo "== skills =="; echo "$(ls ~/.hermes/skills/ 2>/dev/null | grep -c '^hz-') hz-* skills"
+    echo "== devices =="; metavr device list 2>/dev/null | grep -v WARN | head -5 ;;
+  docs) metavr docs search "$*" 2>/dev/null | grep -v WARN ;;
+  asset) metavr asset search "$*" 2>/dev/null | grep -v WARN ;;
+  sim) open -a MetaXRSimulator 2>/dev/null && echo "sim booting"; metavr xroperator --help 2>&1 | grep -v WARN | head -10 ;;
+  build)
+    d="${1:-.}"
+    [ -f "$d/ProjectSettings/ProjectVersion.txt" ] && grep -m1 m_EditorVersion "$d/ProjectSettings/ProjectVersion.txt" || { echo "not a Unity project: $d"; exit 1; }
+    grep -l "XR" "$d/ProjectSettings"/*.asset 2>/dev/null | head -3
+    echo "-- add Android + XR Plugin Management via hz-new-project-creation skill" ;;
+  update) npm update -g metavr 2>&1 | tail -2 ;;
+  *) echo "usage: quest status|docs|asset|sim|build|update"; exit 1 ;;
+esac
